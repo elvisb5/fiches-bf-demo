@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration — {brand}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23006B3F'/%3E%3Cpath fill='%23FCD116' d='M12 4l2.4 5.2 5.6.7-4.1 3.9 1.1 5.6L12 16.6 7 19.4l1.1-5.6L4 9.9l5.6-.7z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<div class="flag" aria-hidden="true"><i></i><i></i><i></i></div>
+<header><div class="bar"><a class="brand" href="admin.html"><img class="logo" src="img/armoiries.png" alt="Armoiries du Burkina Faso" width="52" height="52"><span class="brand-t"><b data-brand></b><small>Espace administrateur</small></span></a><a class="btn ghost" href="./">Voir le site</a><button class="ghost hidden" id="out">Déconnexion</button></div></header>
+<div class="demo-bar"><div class="demo-bar-inner">
+ <span><b>Mode démo</b> · Identifiants admin : <code>admin@fichesbf.local</code> / <code>admin123</code></span>
+ <button type="button" class="ghost" onclick="demoReset()">Réinitialiser la démo</button>
+</div></div>
+<main>
+<form id="lg" class="card hidden" style="max-width:420px;margin:2rem auto" novalidate><h1 style="font-size:1.5rem">Espace administrateur</h1>
+ <label for="le">E-mail</label><input id="le" type="email" autocomplete="username" value="admin@fichesbf.local"><label for="lp">Mot de passe</label><input id="lp" type="password" autocomplete="current-password" value="admin123">
+ <p id="le-err" role="alert" style="color:var(--danger);min-height:1.4em"></p><button>Se connecter</button></form>
+<div id="app" class="hidden">
+ <h2>Paiements à valider</h2><div class="scroll"><table><thead><tr><th>Enseignant</th><th>Fiche</th><th>Montant</th><th>Moyen / réf.</th><th>Statut</th><th></th></tr></thead><tbody id="orders"></tbody></table></div>
+ <h2 id="ft">Ajouter une fiche</h2>
+ <form id="f" class="card"><input type="hidden" id="id">
+  <label for="title">Titre</label><input id="title" required>
+  <div class="tools"><div style="flex:1 1 140px"><label for="classe">Classe</label><select id="classe"></select></div>
+   <div style="flex:1 1 200px"><label for="matiere">Matière</label><input id="matiere" list="ml" required><datalist id="ml"><option>Français</option><option>Mathématiques</option><option>Éveil scientifique</option><option>Histoire-Géographie</option><option>Éducation civique</option><option>EPS</option></datalist></div>
+   <div style="flex:1 1 140px"><label for="price">Prix (FCFA)</label><input id="price" type="number" min="100" step="5" value="500"></div></div>
+  <label for="description">Description courte</label><input id="description">
+  <label for="file">Fichier de la fiche (PDF ou Word) — remplacer le fichier crée une nouvelle version</label><input id="file" type="file" accept=".pdf,.doc,.docx">
+  <label for="content">Ou texte de la fiche (si pas de fichier)</label><textarea id="content" rows="6"></textarea>
+  <p id="err" role="alert" style="color:var(--danger)"></p>
+  <div class="row"><button class="ok">Enregistrer</button><button type="button" class="ghost" style="color:var(--green-d)" id="reset">Nouvelle fiche</button></div></form>
+ <h2>Clients</h2>
+ <form id="gf" class="panel" style="max-width:none"><h3 style="margin:0 0 .5rem">Offrir une fiche à un client</h3><div class="tools"><select id="gu" aria-label="Client"></select><select id="gfi" aria-label="Fiche"></select><button class="ok">Offrir</button></div><p class="lead" style="margin:.5rem 0 0">Essai, geste commercial ou test : la fiche apparaît dans l'espace du client.</p><p id="gerr" role="alert" style="color:var(--danger)"></p></form>
+ <div class="scroll"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Fiches</th><th></th></tr></thead><tbody id="users"></tbody></table></div>
+ <h2>Catalogue</h2><div class="scroll"><table><thead><tr><th>Classe</th><th>Titre</th><th>Prix</th><th>Version</th><th></th></tr></thead><tbody id="fiches"></tbody></table></div>
+</div></main><div id="msg" role="status"></div>
+<script src="demo-api.js"></script><script src="brand.js"></script>
+<script>
+const $=s=>document.querySelector(s);let list=[];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=t=>{const m=$('#msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',3000)};
+const api=async(u,o={})=>{const r=await fetch(u,o),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Erreur');return d};
+async function init(){const m=await api('/api/me');if(m.user?.role!=='admin'){$('#lg').classList.remove('hidden');if(m.user)$('#le-err').textContent='Ce compte n\'est pas administrateur.';return}
+ $('#lg').classList.add('hidden');$('#out').classList.remove('hidden');
+ $('#app').classList.remove('hidden');$('#classe').innerHTML=m.classes.map(c=>`<option>${c}</option>`).join('');refresh()}
+async function refresh(){
+ const o=await api('/api/admin/orders');
+ $('#orders').innerHTML=o.map(x=>`<tr><td>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td>${esc(x.classe)} · ${esc(x.title)}</td><td>${x.price} FCFA</td><td>${esc(x.method)}<br><small>${esc(x.ref)}</small></td><td>${x.status==='paid'?'Payé':'En attente'}</td><td>${x.status==='paid'?'':`<button class="ok" data-v="${x.id}">Valider</button>`}</td></tr>`).join('')||'<tr><td colspan="6">Aucune commande.</td></tr>';
+ list=await api('/api/admin/fiches');
+ const us=await api('/api/admin/users');
+ $('#users').innerHTML=us.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.achats}</td><td><button class="danger" data-u="${u.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="4">Aucun client pour le moment.</td></tr>';
+ $('#gu').innerHTML=us.map(u=>`<option value="${u.id}">${esc(u.name)} — ${esc(u.email)}</option>`).join('')||'<option value="">Aucun client</option>';
+ $('#gfi').innerHTML=list.map(f=>`<option value="${f.id}">${f.classe} · ${esc(f.title)}</option>`).join('')||'<option value="">Aucune fiche</option>';
+ $('#fiches').innerHTML=(list.length?list:[]).map(f=>`<tr><td>${f.classe}</td><td>${esc(f.title)}</td><td>${f.price}</td><td>v${f.version}</td><td class="row"><button type="button" class="ghost" style="color:var(--green-d)" data-view="${f.id}">Voir</button><button data-e="${f.id}">Modifier</button><button class="danger" data-d="${f.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="5">Aucune fiche pour le moment : ajoutez la première avec le formulaire ci-dessus.</td></tr>'}
+$('#gf').onsubmit=async e=>{e.preventDefault();$('#gerr').textContent='';try{await api('/api/admin/grant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:+$('#gu').value,fiche_id:+$('#gfi').value})});toast('Fiche offerte');refresh()}catch(er){$('#gerr').textContent=er.message}};
+document.addEventListener('click',async e=>{
+ const du=e.target.closest('[data-u]');if(du&&confirm('Supprimer ce client ?')){await api('/api/admin/users/'+du.dataset.u,{method:'DELETE'});refresh()}
+ const vw=e.target.closest('[data-view]');if(vw){window.demoDownloadFiche(vw.dataset.view,true)}
+ const v=e.target.closest('[data-v]'),ed=e.target.closest('[data-e]'),de=e.target.closest('[data-d]');
+ if(v){await api('/api/admin/orders/'+v.dataset.v+'/validate',{method:'POST'});toast('Paiement validé');refresh()}
+ if(ed){const f=list.find(x=>x.id==ed.dataset.e);for(const k of ['id','title','classe','matiere','price','description','content'])$('#'+k).value=f[k]??'';$('#ft').textContent='Modifier : '+f.title;scrollTo({top:$('#ft').offsetTop})}
+ if(de&&confirm('Supprimer cette fiche ?')){await api('/api/admin/fiches/'+de.dataset.d,{method:'DELETE'});refresh()}
+});
+function reset(){$('#f').reset();$('#id').value='';$('#ft').textContent='Ajouter une fiche'}
+$('#reset').onclick=reset;
+$('#lg').onsubmit=async e=>{e.preventDefault();try{await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('#le').value,password:$('#lp').value})});init()}catch(er){$('#le-err').textContent=er.message}};
+$('#out').onclick=async()=>{await api('/api/logout',{method:'POST'});location.reload()};
+$('#f').onsubmit=async e=>{e.preventDefault();const fd=new FormData();
+ for(const k of ['title','classe','matiere','price','description','content'])fd.append(k,$('#'+k).value);
+ if($('#file').files[0])fd.append('file',$('#file').files[0]);const id=$('#id').value;
+ try{await api(id?'/api/admin/fiches/'+id:'/api/admin/fiches',{method:id?'PUT':'POST',body:fd});toast('Fiche enregistrée');reset();$('#err').textContent='';refresh()}catch(er){$('#err').textContent=er.message}};
+init();
+</script></body></html>
